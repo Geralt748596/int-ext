@@ -24,6 +24,13 @@ export async function addScreenshot(screenshot: Screenshot): Promise<void> {
   await chrome.storage.local.set({ screenshots })
 }
 
+export async function removeScreenshot(id: string): Promise<void> {
+  const screenshots = await getScreenshots()
+  await chrome.storage.local.set({
+    screenshots: screenshots.filter((s) => s.id !== id),
+  })
+}
+
 export async function clearScreenshots(): Promise<void> {
   await chrome.storage.local.set({ screenshots: [] })
 }

@@ -3,7 +3,7 @@
   "name": "Interview Helper",
   "version": "1.0.0",
   "description": "DevTools extension to help solve coding tasks during online interviews",
-  "permissions": ["activeTab", "storage"],
+  "permissions": ["activeTab", "storage", "tabs"],
   "host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "background.js",

@@ -1,3 +1,17 @@
+let silentMode = false
+
+chrome.storage.local.get('settings', (result) => {
+  const settings = result.settings as Record<string, unknown> | undefined
+  silentMode = (settings?.silentMode as boolean) ?? false
+})
+
+chrome.storage.onChanged.addListener((changes) => {
+  if (changes.settings?.newValue) {
+    const settings = changes.settings.newValue as Record<string, unknown>
+    silentMode = (settings.silentMode as boolean) ?? false
+  }
+})
+
 function showCaptureOverlay() {
   const overlay = document.createElement('div')
   overlay.style.cssText = [
@@ -52,10 +66,11 @@ function showToast(message: string, isError = false) {
 document.addEventListener('keydown', (e: KeyboardEvent) => {
   if (e.shiftKey && e.key === 'L') {
     e.preventDefault()
-    showCaptureOverlay()
+    if (!silentMode) showCaptureOverlay()
     chrome.runtime.sendMessage(
       { type: 'CAPTURE_SCREENSHOT' },
       (response) => {
+        if (silentMode) return
         if (chrome.runtime.lastError) {
           showToast('Capture failed: ' + chrome.runtime.lastError.message, true)
           return

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { ExtensionSettings } from '../shared/types'
-import { DEFAULT_SETTINGS } from '../shared/types'
+import { DEFAULT_SETTINGS, ENV_API_KEY } from '../shared/types'
 import { getSettings, saveSettings } from '../shared/storage'
 import './options.css'
 
@@ -21,17 +21,21 @@ export function Options() {
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [validationError, setValidationError] = useState('')
 
+  const isUsingEnvKey = !!ENV_API_KEY && settings.apiKey === ENV_API_KEY
+
   useEffect(() => {
     getSettings().then(setSettings)
   }, [])
 
   const handleSave = async () => {
-    if (!settings.apiKey.trim()) {
+    const keyToValidate = settings.apiKey.trim()
+
+    if (!keyToValidate) {
       setValidationError('API key is required')
       return
     }
 
-    if (!settings.apiKey.startsWith('sk-')) {
+    if (!keyToValidate.startsWith('sk-')) {
       setValidationError('API key should start with "sk-"')
       return
     }
@@ -57,6 +61,12 @@ export function Options() {
     setValidationError('')
   }
 
+  const resetToEnvKey = () => {
+    if (ENV_API_KEY) {
+      updateField('apiKey', ENV_API_KEY)
+    }
+  }
+
   return (
     <div className="options-page">
       <div className="options-container">
@@ -75,16 +85,35 @@ export function Options() {
           {validationError && (
             <span className="field-error">{validationError}</span>
           )}
-          <span className="field-hint">
-            Get your API key from{' '}
-            <a
-              href="https://platform.openai.com/api-keys"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              platform.openai.com
-            </a>
-          </span>
+          {isUsingEnvKey ? (
+            <span className="field-hint field-hint-env">
+              Using API key from <code>.env</code> file (VITE_OPENAI_API_KEY).
+              You can override it by typing a different key above.
+            </span>
+          ) : (
+            <span className="field-hint">
+              {ENV_API_KEY ? (
+                <>
+                  Custom key in use.{' '}
+                  <button type="button" className="link-btn" onClick={resetToEnvKey}>
+                    Reset to .env key
+                  </button>
+                </>
+              ) : (
+                <>
+                  Set <code>VITE_OPENAI_API_KEY</code> in <code>.env</code> and
+                  rebuild, or enter manually. Get a key from{' '}
+                  <a
+                    href="https://platform.openai.com/api-keys"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    platform.openai.com
+                  </a>
+                </>
+              )}
+            </span>
+          )}
         </div>
 
         <div className="form-group">
@@ -115,6 +144,24 @@ export function Options() {
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="form-group">
+          <label className="toggle-label" htmlFor="silentMode">
+            <input
+              id="silentMode"
+              type="checkbox"
+              checked={settings.silentMode}
+              onChange={(e) => updateField('silentMode', e.target.checked)}
+            />
+            <span className="toggle-text">
+              <strong>Silent Mode</strong>
+              <span className="toggle-description">
+                No visual feedback on screenshot capture. Opens solution in a
+                background tab and auto-solves immediately.
+              </span>
+            </span>
+          </label>
         </div>
 
         <div className="form-group">

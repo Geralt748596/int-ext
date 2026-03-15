@@ -12,6 +12,7 @@ export interface PanelState {
 
 export function useBackgroundPort() {
   const portRef = useRef<chrome.runtime.Port | null>(null)
+  const autosolveTriggered = useRef(false)
   const [state, setState] = useState<PanelState>({
     screenshots: [],
     solutionChunks: '',
@@ -21,6 +22,10 @@ export function useBackgroundPort() {
     error: null,
   })
 
+  const isAutosolve =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has('autosolve')
+
   useEffect(() => {
     const port = chrome.runtime.connect({ name: 'devtools-panel' })
     portRef.current = port
@@ -29,17 +34,41 @@ export function useBackgroundPort() {
 
     port.onMessage.addListener((message) => {
       switch (message.type) {
-        case 'SCREENSHOTS_LIST':
-          setState((prev) => ({
-            ...prev,
-            screenshots: message.payload as Screenshot[],
-          }))
+        case 'SCREENSHOTS_LIST': {
+          const screenshots = message.payload as Screenshot[]
+          setState((prev) => ({ ...prev, screenshots }))
+
+          if (isAutosolve && !autosolveTriggered.current && screenshots.length > 0) {
+            autosolveTriggered.current = true
+            setState((prev) => ({
+              ...prev,
+              isLoading: true,
+              solutionChunks: '',
+              fullSolution: null,
+              solutionModel: null,
+              error: null,
+            }))
+            port.postMessage({
+              type: 'SOLVE_TASK',
+              payload: { screenshots },
+            })
+          }
           break
+        }
 
         case 'SCREENSHOT_CAPTURED':
           setState((prev) => ({
             ...prev,
             screenshots: [...prev.screenshots, message.payload as Screenshot],
+          }))
+          break
+
+        case 'SCREENSHOT_REMOVED':
+          setState((prev) => ({
+            ...prev,
+            screenshots: prev.screenshots.filter(
+              (s) => s.id !== (message.payload as { id: string }).id,
+            ),
           }))
           break
 
@@ -105,10 +134,10 @@ export function useBackgroundPort() {
   }, [])
 
   const removeScreenshot = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      screenshots: prev.screenshots.filter((s) => s.id !== id),
-    }))
+    portRef.current?.postMessage({
+      type: 'REMOVE_SCREENSHOT',
+      payload: { id },
+    })
   }, [])
 
   const clearSolution = useCallback(() => {

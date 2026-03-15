@@ -64,11 +64,15 @@ export interface ExtensionSettings {
   model: string
   language: string
   customSystemPrompt: string
+  silentMode: boolean
 }
 
+export const ENV_API_KEY: string = import.meta.env.VITE_OPENAI_API_KEY ?? ''
+
 export const DEFAULT_SETTINGS: ExtensionSettings = {
-  apiKey: '',
+  apiKey: ENV_API_KEY,
   model: 'gpt-4o',
   language: 'ru',
   customSystemPrompt: '',
+  silentMode: false,
 }

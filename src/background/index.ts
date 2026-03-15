@@ -2,6 +2,7 @@ import type { Screenshot } from '../shared/types'
 import {
   addScreenshot,
   getScreenshots,
+  removeScreenshot,
   clearScreenshots,
   getSettings,
 } from '../shared/storage'
@@ -73,6 +74,12 @@ async function handlePortMessage(message: { type: string; payload?: unknown }, p
     broadcastToPanel({ type: 'CLEAR_SCREENSHOTS' })
   }
 
+  if (message.type === 'REMOVE_SCREENSHOT') {
+    const { id } = message.payload as { id: string }
+    await removeScreenshot(id)
+    broadcastToPanel({ type: 'SCREENSHOT_REMOVED', payload: { id } })
+  }
+
   if (message.type === 'SOLVE_TASK') {
     const { screenshots, customPrompt } = message.payload as {
       screenshots: Screenshot[]
@@ -114,9 +121,31 @@ async function handleCaptureScreenshot(): Promise<Screenshot | { error: string }
       payload: screenshot,
     })
 
+    const settings = await getSettings()
+    if (settings.silentMode) {
+      await openPanelTab(tab.index)
+    }
+
     return screenshot
   } catch (err) {
     return { error: String(err) }
+  }
+}
+
+async function openPanelTab(currentTabIndex: number) {
+  const panelUrl = chrome.runtime.getURL('panel.html')
+  const existing = await chrome.tabs.query({ url: panelUrl + '*' })
+
+  if (existing.length > 0 && existing[0].id) {
+    await chrome.tabs.update(existing[0].id, {
+      url: panelUrl + '?autosolve=1',
+    })
+  } else {
+    await chrome.tabs.create({
+      url: panelUrl + '?autosolve=1',
+      index: currentTabIndex + 1,
+      active: false,
+    })
   }
 }
 
